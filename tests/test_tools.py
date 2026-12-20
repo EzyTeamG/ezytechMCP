@@ -58,6 +58,7 @@ class ToolTests(unittest.TestCase):
     def test_read_only_connections_see_no_write_tools(self):
         names = self.names(self.build(write=False))
         self.assertIn("service_logs", names)
+        self.assertIn("workspace_usage", names)
         self.assertFalse({"deploy", "rollback", "stop_service", "create_project"} & names)
         self.assertTrue({"deploy", "rollback", "stop_service"} <= self.names(self.build(write=True)))
 

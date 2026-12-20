@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Ezytech" }]
 dependencies = [
     "mcp>=2.4,<3",
-    "ezytech @ git+https://github.com/EzyTeamG/ezytechCLI.git@v0.1.0",
+    "ezytech @ git+https://github.com/EzyTeamG/ezytechCLI.git@v0.2.0",
 ]
 
 [project.urls]

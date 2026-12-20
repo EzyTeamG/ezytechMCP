@@ -62,6 +62,14 @@ def build_server(client_for_request: Callable[[], Client], *, allow_write: Calla
         return await run(lambda client: client.whoami())
 
     @tool(READ)
+    async def workspace_usage(days: int = 7) -> dict:
+        """Daily CPU core-hours, memory GiB-hours and data transfer for the workspace (UTC days, 1-31).
+        A null value means the day was not measured; it is not zero. Ezytech does not charge yet."""
+        if not 1 <= days <= 31:
+            raise ValueError("days must be between 1 and 31")
+        return await run(lambda client: client.usage(days))
+
+    @tool(READ)
     async def list_projects() -> list[dict]:
         """List the projects in the workspace."""
         return await run(lambda client: [{"name": p["name"], "createdAt": p["createdAt"]} for p in client.projects()])
