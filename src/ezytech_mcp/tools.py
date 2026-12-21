@@ -83,12 +83,14 @@ def build_server(client_for_request: Callable[[], Client], *, allow_write: Calla
 
     @tool(READ)
     async def service_status(service: str) -> dict:
-        """Show a service (PROJECT/SERVICE) and its last ten deployments."""
+        """Show a service (PROJECT/SERVICE), its public addresses and its last ten deployments."""
         def status(client: Client) -> dict:
             current = client.service(service)
             deployments = sorted(client.deployments(service), key=lambda item: -item["revision"])[:10]
             return {"service": service, "status": current["status"], "reason": current.get("reason"),
                     "activeDeploymentId": current.get("activeDeploymentId"),
+                    "addresses": [{"url": f"https://{item['hostname']}", "status": item["status"]}
+                                  for item in client.addresses(service)],
                     "deployments": [{key: item.get(key) for key in (
                         "deploymentId", "revision", "status", "reason", "replicas", "image", "createdAt")}
                         for item in deployments]}
@@ -115,9 +117,9 @@ def build_server(client_for_request: Callable[[], Client], *, allow_write: Calla
 
     @tool(READ)
     async def list_domains(project: str) -> list[dict]:
-        """List custom domains of a project and the DNS records each still needs."""
+        """List the hostnames of a project. Kind "platform" needs no DNS records; "custom" shows those it still needs."""
         return await run(lambda client: [{key: item.get(key) for key in (
-            "hostname", "status", "reason", "ownershipVerification", "cloudflareOwnershipVerification",
+            "hostname", "kind", "status", "reason", "ownershipVerification", "cloudflareOwnershipVerification",
             "sslValidationRecords", "customerCnameTarget")} for item in client.domains(project)])
 
     @tool(READ)
@@ -139,6 +141,17 @@ def build_server(client_for_request: Callable[[], Client], *, allow_write: Calla
     async def create_service(service: str, port: int, health_path: str = "/") -> dict:
         """Create a service named PROJECT/SERVICE for an app listening on port."""
         return await run(lambda client: client.create_service(service, port=port, health_path=health_path), writes=True)
+
+    @tool(_write(False), write=True)
+    async def create_address(service: str) -> dict:
+        """Give PROJECT/SERVICE its public HTTPS address. New services already have one, so check service_status first."""
+        return await run(lambda client: {key: value for key, value in client.add_domain(service).items()
+                                         if key in ("hostname", "status")}, writes=True)
+
+    @tool(_write(True), write=True)
+    async def build_from_github(service: str) -> dict:
+        """Build the GitHub repository connected to PROJECT/SERVICE and deploy the result. Confirm with the person first."""
+        return await run(lambda client: client.build(service), writes=True)
 
     @tool(_write(True), write=True)
     async def deploy(service: str, image: str, replicas: int = 1) -> dict:

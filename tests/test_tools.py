@@ -29,6 +29,23 @@ class FakeClient:
         self.calls.append(("deploy", service, image, replicas))
         return {"deploymentId": "d", "status": "queued"}
 
+    def service(self, reference):
+        return {"status": "running", "reason": None, "activeDeploymentId": "d"}
+
+    def deployments(self, reference):
+        return [{"deploymentId": "d", "revision": 1, "status": "ready"}]
+
+    def addresses(self, reference):
+        return [{"hostname": "web-k7m2xq.example.test", "status": "active"}]
+
+    def add_domain(self, reference):
+        self.calls.append(("add_domain", reference))
+        return {"hostname": "web-k7m2xq.example.test", "status": "provisioning", "domainId": "x"}
+
+    def build(self, reference):
+        self.calls.append(("build", reference))
+        return {"buildId": "b"}
+
     def projects(self):
         raise ApiError(401, "tool_credential_invalid", "x")
 
@@ -82,6 +99,15 @@ class ToolTests(unittest.TestCase):
         self.assertIn("Untrusted", payload["notice"])
         self.assertNotIn("\x1b", text)
         self.assertEqual(self.client.calls, [("logs", "shop/web", 200)])
+
+    def test_the_public_address_is_shown_and_can_be_created(self):
+        error, text = call(self.build(write=False), "service_status", {"service": "shop/web"})
+        self.assertFalse(error, text)
+        self.assertEqual(json.loads(text)["addresses"], [{"url": "https://web-k7m2xq.example.test", "status": "active"}])
+        server = self.build(write=True)
+        self.assertIn("web-k7m2xq", call(server, "create_address", {"service": "shop/web"})[1])
+        self.assertFalse(call(server, "build_from_github", {"service": "shop/web"})[0])
+        self.assertEqual(self.client.calls, [("add_domain", "shop/web"), ("build", "shop/web")])
 
     def test_deploy_needs_a_digest_and_reports_api_errors(self):
         server = self.build(write=True)

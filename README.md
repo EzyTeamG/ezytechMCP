@@ -6,11 +6,17 @@ Ezytech is open by invitation, so you need an account first.
 
 ## Hosted
 
-Add `https://mcp.ezytech.dev/mcp` as a remote MCP server in your AI app. The app opens the Ezytech console, where you choose the workspace, the access (read, or read and deploy) and how long it lasts, then confirm with your authenticator app.
+Add `https://mcp.ezytech.dev/mcp` as a remote MCP server in your AI app. The app opens the Ezytech console, where you choose the workspace, the access (read, or read and deploy) and how long it lasts, then confirm with your authenticator app. For Claude Code:
+
+```bash
+claude mcp add --transport http ezytech https://mcp.ezytech.dev/mcp
+```
+
+Then run `/mcp` in Claude Code and choose Authenticate.
 
 ## Local
 
-Python 3.10 or later.
+Python 3.11 or later.
 
 ```bash
 pipx install git+https://github.com/EzyTeamG/ezytechMCP.git
@@ -24,14 +30,16 @@ The command prints a code to enter in the console. Then add the server to your M
 claude mcp add ezytech -- ezytech-mcp
 ```
 
+If the client does not find the command, use its full path, which `command -v ezytech-mcp` prints.
+
 `ezytech-mcp logout` removes this computer's access. You can also remove it from the console.
 
 ## Tools
 
 | Tool | Access |
 |---|---|
-| `whoami`, `list_projects`, `list_services`, `service_status`, `service_logs`, `list_variables`, `list_domains`, `list_databases`, `list_database_backups` | read |
-| `create_project`, `create_service`, `deploy`, `rollback`, `stop_service` | deploy |
+| `whoami`, `list_projects`, `list_services`, `service_status`, `service_logs`, `list_variables`, `list_domains`, `list_databases`, `list_database_backups`, `workspace_usage` | read |
+| `create_project`, `create_service`, `create_address`, `deploy`, `build_from_github`, `rollback`, `stop_service` | deploy |
 
 Write tools are not offered on a read-only connection, and every call is checked again by Ezytech. Variable values cannot be read or set through MCP. Everything an assistant does is shown in the console's activity as coming from an AI tool.
 

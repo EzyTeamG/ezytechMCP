@@ -4,16 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ezytech-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP server for Ezytech: let an AI assistant read and deploy your services"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Ezytech" }]
 dependencies = [
     "mcp>=2.4,<3",
-    "ezytech @ git+https://github.com/EzyTeamG/ezytechCLI.git@v0.2.0",
+    "ezytech @ git+https://github.com/EzyTeamG/ezytechCLI.git@v0.3.0",
 ]
 
 [project.urls]
