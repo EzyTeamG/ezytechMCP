@@ -53,6 +53,12 @@ class HostedTests(unittest.TestCase):
             self.assertIsNone(asyncio.run(verifier.verify_token("ezm_" + "b" * 43)))
         self.assertIsNone(asyncio.run(verifier.verify_token("ezt_" + "c" * 43)))
 
+    def test_database_calls_can_use_their_own_address(self):
+        verifier = hosted.EzytechTokenVerifier("https://api.example.test", "k" * 40, "https://mcp.example.test/mcp",
+                                               internal=False, database_url="https://db.example.test")
+        client = verifier.client("ezm_" + "a" * 43)
+        self.assertEqual((client.url, client._database_url), ("https://api.example.test", "https://db.example.test"))
+
     def test_the_public_address_must_be_https(self):
         with self.assertRaises(ValueError):
             hosted.build({**self.environ, "EZYTECH_MCP_PUBLIC_URL": "http://mcp.example.test"})

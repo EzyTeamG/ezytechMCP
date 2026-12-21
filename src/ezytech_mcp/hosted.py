@@ -7,6 +7,7 @@ taken from this server cannot be used anywhere else.
 
 Configuration (environment):
   EZYTECH_MCP_PUBLIC_URL        public origin of this server, e.g. https://mcp.example.com
+  EZYTECH_DATABASE_API_URL      only when the database API has its own address
   EZYTECH_MCP_SERVER_KEY_FILE   file holding the key the API expects
   EZYTECH_API_URL               the Ezytech API (default https://ezytech.dev)
   EZYTECH_OAUTH_ISSUER          the authorization server (default: EZYTECH_API_URL)
@@ -36,13 +37,16 @@ _CACHE_SIZE = 2048
 class EzytechTokenVerifier:
     """Accept a token only if the API still accepts it. Answers are kept for 30 seconds."""
 
-    def __init__(self, api_url: str, key: str, resource: str, *, internal: bool) -> None:
+    def __init__(self, api_url: str, key: str, resource: str, *, internal: bool,
+                 database_url: str | None = None) -> None:
         self._api_url, self._key, self._resource, self._internal = api_url, key, resource, internal
+        self._database_url = database_url
         self._cache: dict[bytes, tuple[float, AccessToken | None]] = {}
 
     def client(self, token: str) -> Client:
         return Client(token, url=self._api_url, agent="ezytech-mcp-hosted",
-                      headers={"X-Ezytech-MCP-Key": self._key}, internal=self._internal)
+                      headers={"X-Ezytech-MCP-Key": self._key}, internal=self._internal,
+                      database_url=self._database_url)
 
     async def verify_token(self, token: str) -> AccessToken | None:
         if not token.startswith("ezm_") or len(token) > 100:
@@ -81,7 +85,8 @@ def build(environ: dict[str, str] = os.environ):
         raise ValueError("The server key is too short.")
     api_url = environ.get("EZYTECH_API_URL") or DEFAULT_URL
     resource = f"{public}/mcp"
-    verifier = EzytechTokenVerifier(api_url, key, resource, internal=True)
+    verifier = EzytechTokenVerifier(api_url, key, resource, internal=True,
+                                    database_url=environ.get("EZYTECH_DATABASE_API_URL") or None)
 
     def client_for_request() -> Client:
         token = get_access_token()
