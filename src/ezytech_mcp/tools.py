@@ -70,6 +70,12 @@ def build_server(client_for_request: Callable[[], Client], *, allow_write: Calla
         return await run(lambda client: client.usage(days))
 
     @tool(READ)
+    async def workspace_budget() -> dict:
+        """This month's budget, what is spent, and the workspace limits. At 100% Ezytech stops the apps.
+        Only a person can change the budget, in the console."""
+        return await run(lambda client: client.budget())
+
+    @tool(READ)
     async def list_projects() -> list[dict]:
         """List the projects in the workspace."""
         return await run(lambda client: [{"name": p["name"], "createdAt": p["createdAt"]} for p in client.projects()])

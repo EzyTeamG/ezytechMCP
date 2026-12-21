@@ -38,7 +38,7 @@ If the client does not find the command, use its full path, which `command -v ez
 
 | Tool | Access |
 |---|---|
-| `whoami`, `list_projects`, `list_services`, `service_status`, `service_logs`, `list_variables`, `list_domains`, `list_databases`, `list_database_backups`, `workspace_usage` | read |
+| `whoami`, `list_projects`, `list_services`, `service_status`, `service_logs`, `list_variables`, `list_domains`, `list_databases`, `list_database_backups`, `workspace_usage`, `workspace_budget` | read |
 | `create_project`, `create_service`, `create_address`, `deploy`, `build_from_github`, `rollback`, `stop_service` | deploy |
 
 Write tools are not offered on a read-only connection, and every call is checked again by Ezytech. Variable values cannot be read or set through MCP. Everything an assistant does is shown in the console's activity as coming from an AI tool.
