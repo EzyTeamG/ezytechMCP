@@ -35,6 +35,11 @@ _CACHE_SIZE = 2048
 _SCOPES = ["read", "deploy", "manage"]  # each includes the ones before it
 
 
+def _brief_sleep(seconds: float) -> None:
+    # One person's limit must not hold a thread that other people need.
+    time.sleep(min(seconds, 1))
+
+
 class EzytechTokenVerifier:
     """Accept a token only if the API still accepts it. Answers are kept for 30 seconds."""
 
@@ -47,7 +52,7 @@ class EzytechTokenVerifier:
     def client(self, token: str) -> Client:
         return Client(token, url=self._api_url, agent="ezytech-mcp-hosted",
                       headers={"X-Ezytech-MCP-Key": self._key}, internal=self._internal,
-                      database_url=self._database_url)
+                      database_url=self._database_url, sleep=_brief_sleep)
 
     async def verify_token(self, token: str) -> AccessToken | None:
         if not token.startswith("ezm_") or len(token) > 100:
@@ -61,10 +66,14 @@ class EzytechTokenVerifier:
             scopes = _SCOPES[:_SCOPES.index(info["scope"]) + 1] if info["scope"] in _SCOPES else ["read"]
             result = AccessToken(token=token, client_id="ezytech", scopes=scopes, resource=self._resource,
                                  subject=info["workspace"]["workspaceId"])
-        except ApiError:
-            result = None
-        except NetworkError:
-            return None
+        except (ApiError, NetworkError) as error:
+            if isinstance(error, ApiError) and error.status in (401, 403):
+                result = None
+            elif cached and cached[1]:
+                # The API is busy, which says nothing about the token. Every call checks it again.
+                result = cached[1]
+            else:
+                return None
         if len(self._cache) >= _CACHE_SIZE:
             self._cache.clear()
         self._cache[digest] = (time.monotonic() + _CACHE_SECONDS, result)

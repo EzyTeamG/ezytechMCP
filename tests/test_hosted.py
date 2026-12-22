@@ -58,6 +58,24 @@ class HostedTests(unittest.TestCase):
             self.assertIsNone(asyncio.run(verifier.verify_token("ezm_" + "b" * 43)))
         self.assertIsNone(asyncio.run(verifier.verify_token("ezt_" + "c" * 43)))
 
+    def test_a_busy_api_does_not_reject_a_valid_token_or_hold_a_thread(self):
+        verifier = hosted.EzytechTokenVerifier("https://api.example.test", "k" * 40, "https://mcp.example.test/mcp",
+                                               internal=False)
+        token = "ezm_" + "e" * 43
+        busy, ended = ApiError(429, "rate_limited", "x"), ApiError(401, "tool_credential_invalid", "x")
+        with mock.patch("ezytech.client.Client.whoami", side_effect=busy):
+            self.assertIsNone(asyncio.run(verifier.verify_token(token)))
+        self.assertEqual(verifier._cache, {})  # not remembered as invalid
+        with mock.patch("ezytech.client.Client.whoami", return_value={"scope": "read", "workspace": {"workspaceId": "w"}}):
+            self.assertIsNotNone(asyncio.run(verifier.verify_token(token)))
+        for error, accepted in ((busy, True), (ended, False), (busy, False)):
+            verifier._cache = {key: (0, value) for key, (_until, value) in verifier._cache.items()}
+            with mock.patch("ezytech.client.Client.whoami", side_effect=error):
+                self.assertEqual(asyncio.run(verifier.verify_token(token)) is not None, accepted)
+        with mock.patch("ezytech_mcp.hosted.time.sleep") as sleep:
+            verifier.client(token)._sleep(60)
+        sleep.assert_called_once_with(1)
+
     def test_database_calls_can_use_their_own_address(self):
         verifier = hosted.EzytechTokenVerifier("https://api.example.test", "k" * 40, "https://mcp.example.test/mcp",
                                                internal=False, database_url="https://db.example.test")
