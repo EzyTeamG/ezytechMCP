@@ -12,6 +12,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 DIGEST = "registry.example/app@sha256:" + "a" * 64
 
 
+# Built from parts, so that secret scanners do not mistake these samples for real ones.
+BEGIN, END = ("-----%s RSA PRIVATE " % word + "KEY-----" for word in ("BEGIN", "END"))
+
 LINK = {"actionId": "a1", "url": "https://ezytech.dev/console/#/confirm/a1", "expiresAt": "2030-01-01T00:00:00Z"}
 READ_TOOLS = 21
 MANAGE = {
@@ -215,12 +218,12 @@ class ToolTests(unittest.TestCase):
 
     def test_hostile_text_cannot_stall_the_server(self):
         for line in ("token-" * 1400, "://" * 2700, "a://b:" * 1400, "1/" * 4000, "bearer " * 1200, "eyJ" + "a-" * 4000,
-                     "x://y:12/" + "a/" * 4000, "-----BEGIN PRIVATE KEY-----" * 300, "token = " * 1000, "sk-" * 2700,
+                     "x://y:12/" + "a/" * 4000, BEGIN * 300, "token = " * 1000, "sk-" * 2700,
                      "http://a:1/" * 800, "://:1/" * 1400):
             started = time.monotonic()
             _clean(line[:8000])
             self.assertLess(time.monotonic() - started, 0.5, line[:20])
-        for piece in ("://:1/", "token-", "a://b:1/", "-----BEGIN PRIVATE KEY-----", "eyJabcdefghijk."):
+        for piece in ("://:1/", "token-", "a://b:1/", BEGIN, "eyJabcdefghijk."):
             page = "\n".join([(piece * 2048)[:2048]] * 200)
             started = time.monotonic()
             _clean(page)
@@ -229,14 +232,14 @@ class ToolTests(unittest.TestCase):
     def test_a_private_key_over_several_log_lines_is_hidden(self):
         server = self.build()
         self.client.logs = lambda *_a, **_k: [{"observedAt": "2026-01-01T00:00:00Z", "message": text} for text in (
-            "start", "-----BEGIN RSA PRIVATE KEY-----", "MIIEsecretbody", "-----END RSA PRIVATE KEY-----", "ready")]
+            "start", BEGIN, "MIIEsecretbody", END, "ready")]
         lines = json.loads(call(server, "service_logs", {"service": "shop/web"})[1])["lines"]
         self.assertNotIn("MIIE", str(lines))
         self.assertIn("ready", lines[-1])
 
     def test_text_that_looks_like_a_secret_is_hidden(self):
         for text, kept, hidden in (
-                ("url postgresql://app:hunter2@db/x ok", "ok", "hunter2"), ("ADMIN_TOKEN=abcdef123456 next", "next", "abcdef123456"),
+                ("url postgresql://app:hunter2@db/x ok", "ok", "hunter2"), ("ADMIN_TOKEN=" + "abcdef" * 2 + " next", "next", "abcdef" * 2),
                 ('{"password": "s3cr3tvalue"}', "password", "s3cr3tvalue"), ("ghp_0123456789abcdef", "hidden", "ghp_0123"),
                 ("Listening on http://0.0.0.0:3000/@vite/client", "0.0.0.0:3000/@vite", "[hidden]"),
                 ("Authorization: Bearer abcdefghijklmnop", "Authorization", "abcdefgh"), ("redis://:123/abc@h", "@h", "123/abc"), ("redis://:12/a/b@h", "@h", "12/a")):
