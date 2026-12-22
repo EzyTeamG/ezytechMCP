@@ -31,7 +31,9 @@ it expired: check list_databases, and if nothing changed the person opens the sa
 _COVERS = {"read": {"read"}, "deploy": {"read", "deploy"}, "manage": {"read", "deploy", "manage"}}
 # Text that apps print but that must not reach a conversation.
 _SECRET_TEXT = re.compile(
-    r"(?P<url>://[^/\s:@]{0,128}:)(?!(?<=[^/]:)\d{1,5}/@)[^@\s]{1,512}@|-----BEGIN [A-Z ]*PRIVATE KEY-----.{0,8000}?(?:-----END [A-Z ]*PRIVATE KEY-----|$)|"
+    r"(?P<url>://[^/\s:@]{0,128}:)(?!(?<=[^/]:)\d{1,5}/@)[^@\s]{1,512}@|-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----"
+    # Up to the next dashes, with or without an end, so repeated headers stay fast.
+    r"(?:(?!-----).){0,8000}(?:-----END [A-Z ]{0,40}PRIVATE KEY-----)?|"
     r"\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+|\b(?:gh[pousr]_|github_pat_|glpat-|xox[abprs]-|AKIA|AIza|ez[tmr]_|sk[-_])[\w-]{12,}|"
     r"(?P<name>(?:password|passwd|secret|token|api[_-]?key|private[_-]?key)[\w.-]{0,64}[\"']?\s{0,16}[=:]\s{0,4}[\"']?|bearer\s{1,4})[^\s\"',;&]{6,}",
     re.IGNORECASE | re.DOTALL)
