@@ -30,6 +30,7 @@ class HostedTests(unittest.TestCase):
             self.assertIn("resource_metadata", response.headers["www-authenticate"])
             metadata = client.get("/.well-known/oauth-protected-resource/mcp").json()
             self.assertEqual(metadata["resource"], "https://mcp.example.test/mcp")
+            self.assertEqual(metadata["scopes_supported"], ["read", "deploy", "manage"])
             self.assertEqual(metadata["authorization_servers"], ["https://api.example.test"])
             forged = client.post("/mcp", headers={"Authorization": "Bearer ezt_" + "x" * 43},
                                  json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
@@ -48,6 +49,10 @@ class HostedTests(unittest.TestCase):
             token = asyncio.run(verifier.verify_token("ezm_" + "a" * 43))
             asyncio.run(verifier.verify_token("ezm_" + "a" * 43))
         self.assertEqual((token.scopes, len(seen)), (["read"], 1))
+        for number, (scope, expected) in enumerate((("manage", ["read", "deploy", "manage"]), ("deploy", ["read", "deploy"]),
+                                                    ("something-new", ["read"]))):
+            with mock.patch("ezytech.client.Client.whoami", lambda _c, s=scope: {"scope": s, "workspace": {"workspaceId": "w"}}):
+                self.assertEqual(asyncio.run(verifier.verify_token(f"ezm_{number}" + "d" * 42)).scopes, expected)
         self.assertEqual(seen[0]["X-Ezytech-MCP-Key"], "k" * 40)
         with mock.patch("ezytech.client.Client.whoami", side_effect=ApiError(401, "tool_credential_invalid", "x")):
             self.assertIsNone(asyncio.run(verifier.verify_token("ezm_" + "b" * 43)))

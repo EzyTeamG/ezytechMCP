@@ -27,7 +27,7 @@ def _client(token: str | None = None) -> Client:
 def login(args) -> None:
     label = args.name or re.sub(r"[^A-Za-z0-9 ._-]", "-", f"MCP {platform.node()}")[:60]
     client = _client()
-    started = client.start_sign_in(source="mcp", scope="deploy" if args.allow_deploy else "read", label=label)
+    started = client.start_sign_in(source="mcp", scope="manage" if args.allow_manage else "deploy" if args.allow_deploy else "read", label=label)
     print(f"Open {started['verificationUri']}\nand enter this code: {started['userCode']}\n"
           "Approve it only in your own console. Waiting…", file=sys.stderr)
     approved = client.wait_for_approval(started)
@@ -39,7 +39,7 @@ def login(args) -> None:
             _client(previous).sign_out()
         except (ApiError, NetworkError):
             pass
-    access = "read and deploy" if approved["scope"] == "deploy" else "read only"
+    access = {"manage": "read, deploy and manage", "deploy": "read and deploy"}.get(approved["scope"], "read only")
     print(f"Connected to {approved['workspace']['name']} with {access} access until {approved['expiresAt'][:10]}.",
           file=sys.stderr)
 
@@ -62,9 +62,9 @@ def serve(_args) -> None:
     if not token:
         raise StoreError("Not signed in. Run: ezytech-mcp login")
     client = _client(token)
-    # Write tools are listed only when the member approved deploy access.
-    writes = client.whoami()["scope"] == "deploy"
-    build_server(lambda: client, allow_write=lambda: writes, expose_write=writes).run("stdio")
+    # Only the tools that the approved access allows are listed.
+    scope = client.whoami()["scope"]
+    build_server(lambda: client, scope=lambda: scope, expose=scope).run("stdio")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -74,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     sign_in = commands.add_parser("login", help="connect this computer; approve it in the console")
     sign_in.add_argument("--allow-deploy", action="store_true",
                          help="ask for deploy, rollback and stop as well as reading")
+    sign_in.add_argument("--allow-manage", action="store_true",
+                         help="ask for databases, variables, GitHub and domains as well as deploying")
     sign_in.add_argument("--name", help="name shown in the console")
     sign_in.set_defaults(handler=login)
     commands.add_parser("logout", help="remove this computer's access").set_defaults(handler=logout)

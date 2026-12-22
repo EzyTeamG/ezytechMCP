@@ -32,6 +32,7 @@ from .tools import build_server
 
 _CACHE_SECONDS = 30
 _CACHE_SIZE = 2048
+_SCOPES = ["read", "deploy", "manage"]  # each includes the ones before it
 
 
 class EzytechTokenVerifier:
@@ -57,7 +58,7 @@ class EzytechTokenVerifier:
             return cached[1]
         try:
             info = await asyncio.to_thread(self.client(token).whoami)
-            scopes = ["read", "deploy"] if info["scope"] == "deploy" else ["read"]
+            scopes = _SCOPES[:_SCOPES.index(info["scope"]) + 1] if info["scope"] in _SCOPES else ["read"]
             result = AccessToken(token=token, client_id="ezytech", scopes=scopes, resource=self._resource,
                                  subject=info["workspace"]["workspaceId"])
         except ApiError:
@@ -70,9 +71,9 @@ class EzytechTokenVerifier:
         return result
 
 
-def _current_scopes() -> list[str]:
+def _current_scope() -> str:
     token = get_access_token()
-    return token.scopes if token else []
+    return token.scopes[-1] if token and token.scopes else ""
 
 
 def build(environ: dict[str, str] = os.environ):
@@ -96,14 +97,14 @@ def build(environ: dict[str, str] = os.environ):
 
     server = build_server(
         client_for_request,
-        allow_write=lambda: "deploy" in _current_scopes(),
-        expose_write=True,
+        scope=_current_scope,
+        expose="manage",
         token_verifier=verifier,
         auth=AuthSettings(
             issuer_url=environ.get("EZYTECH_OAUTH_ISSUER") or (api_url if api_url.startswith("https") else DEFAULT_URL),
             resource_server_url=resource,
             required_scopes=["read"],
-            scopes_supported=["read", "deploy"],
+            scopes_supported=_SCOPES,
             validate_token_resource=True,
         ),
     )
