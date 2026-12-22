@@ -42,7 +42,7 @@ If the client does not find the command, use its full path, which `command -v ez
 | read | `whoami`, `list_projects`, `list_services`, `service_status`, `service_logs`, `list_variables`, `list_domains`, `list_databases`, `database_status`, `database_usage`, `list_database_backups`, `github_status`, `list_github_repositories`, `list_builds`, `build_log`, `list_registry_credentials`, `recent_activity`, `billing_overview`, `workspace_usage`, `workspace_budget`, `console_request_status` |
 | deploy | `create_project`, `create_service`, `create_address`, `deploy`, `build_from_github`, `rollback`, `stop_service` |
 | manage | `create_database`, `back_up_database`, `set_variable`, `connect_github_repository`, `add_domain`, `verify_domain` |
-| manage, then you confirm in the console | `request_secret_variable`, `generate_secret_variable`, `request_variable_deletion`, `request_database_restore`, `request_database_deletion`, `request_domain_removal`, `request_github_disconnect`, `request_github_unlink`, `request_registry_credential`, `request_registry_revocation` |
+| manage, then you confirm in the console | `request_secret_variable`, `generate_secret_variable`, `request_variable_deletion`, `request_database_restore`, `request_database_deletion`, `request_domain_removal`, `request_github_disconnect`, `request_github_unlink`, `request_registry_credential`, `request_registry_revocation`; on your own computer also `request_docker_login`, `finish_docker_login` |
 
 Each level includes the ones above it. A connection sees only what it may use, and Ezytech checks every call again. An existing connection keeps its access until you connect again and approve more.
 

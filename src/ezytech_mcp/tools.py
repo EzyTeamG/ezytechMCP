@@ -6,6 +6,7 @@ import asyncio
 import re
 from typing import Any, Callable
 
+from ezytech import containers
 from ezytech.client import ApiError, Client, NetworkError
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -80,13 +81,21 @@ def _write(destructive: bool) -> ToolAnnotations:
     return ToolAnnotations(read_only_hint=False, destructive_hint=destructive, idempotent_hint=False, open_world_hint=False)
 
 
+def _engine() -> str:
+    try:
+        return containers.find_engine()
+    except ApiError as error:
+        raise ToolError(error.message) from None
+
+
 def build_server(client_for_request: Callable[[], Client], *, scope: Callable[[], str], expose: str,
-                 **server_options: Any) -> MCPServer:
+                 local: bool = False, **server_options: Any) -> MCPServer:
     """Create the server.
 
     client_for_request gives the API client of the current caller and scope its
     access: read, deploy or manage. Tools above expose are not listed. Each call
-    checks the caller's scope again, and so does the API.
+    checks the caller's scope again, and so does the API. local adds the tools
+    that change this computer, which a hosted server cannot reach.
     """
     server = MCPServer("ezytech", title="Ezytech", version=__version__, instructions=INSTRUCTIONS,
                        website_url="https://ezytech.dev", **server_options)
@@ -412,9 +421,31 @@ def build_server(client_for_request: Callable[[], Client], *, scope: Callable[[]
 
     @tool(_write(False), needs="manage")
     async def request_registry_credential() -> dict:
-        """Ask an owner or admin to create an image push credential. The password is shown to them once, in the console."""
+        """Ask an owner or admin to create an image push credential, for CI for example. The password is shown to them
+        once, in the console. To push from the person's own computer, let them run `ezytech registry login` in a
+        terminal instead: Docker is signed in after they confirm, with no password to copy."""
         return await run(lambda client: _asked(client.request_action("registry_create"),
                                                "They copy the password there."), needs="manage")
+
+    if local:
+        @tool(_write(False), needs="manage")
+        async def request_docker_login() -> dict:
+            """Ask an owner or admin to let Docker on this computer push images to the workspace's registry.
+            After they confirm, call finish_docker_login. No password appears anywhere."""
+            await asyncio.to_thread(_engine)
+            return await run(lambda client: _asked(client.request_action("registry_login"),
+                                                   "Then call finish_docker_login with this requestId."), needs="manage")
+
+        @tool(_write(False), needs="manage")
+        async def finish_docker_login(request_id: str) -> dict:
+            """Sign Docker in on this computer once the person has confirmed the request. Returns the image prefix."""
+            def finish(client: Client) -> dict:
+                engine = _engine()
+                status = client.action(request_id)["status"]
+                if status != "confirmed":
+                    raise ApiError(409, "not_confirmed", f"The request is {status}. The person confirms it in the console first.")
+                return containers.sign_in(engine, client.claim_registry_login(request_id), site=client.url)
+            return await run(finish, needs="manage")
 
     @tool(_write(True), needs="manage")
     async def request_registry_revocation(credential_id: str) -> dict:

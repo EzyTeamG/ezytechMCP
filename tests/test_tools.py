@@ -4,6 +4,7 @@ import asyncio
 import json
 import time
 import unittest
+from unittest import mock
 
 from ezytech.client import ApiError
 from ezytech_mcp.tools import _clean, build_server
@@ -236,6 +237,23 @@ class ToolTests(unittest.TestCase):
         lines = json.loads(call(server, "service_logs", {"service": "shop/web"})[1])["lines"]
         self.assertNotIn("MIIE", str(lines))
         self.assertIn("ready", lines[-1])
+
+    def test_docker_sign_in_is_local_only_and_returns_no_password(self):
+        self.assertNotIn("request_docker_login", {t.name for t in asyncio.run(self.build().list_tools())})
+        server = build_server(lambda: self.client, scope=lambda: "manage", expose="manage", local=True)
+        self.client.url = "https://example.test"
+        self.client.claim_registry_login = lambda _id: {
+            "registry": "registry.example.test", "repositoryPrefix": "customers/x/", "username": "ws-1", "password": "pw-synthetic"}
+        done = mock.Mock(returncode=0, stdout="", stderr="")
+        with mock.patch("ezytech.containers.shutil.which", return_value="/usr/bin/docker"), \
+                mock.patch("ezytech.containers.subprocess.run", return_value=done) as run:
+            self.assertFalse(call(server, "request_docker_login", {})[0])
+            self.assertTrue(call(server, "finish_docker_login", {"request_id": "r"})[0])
+            run.assert_not_called()
+            self.client.action = lambda _id: {"status": "confirmed"}
+            failed, text = call(server, "finish_docker_login", {"request_id": "r"})
+        self.assertFalse(failed, text)
+        self.assertNotIn("pw-synthetic", text)
 
     def test_text_that_looks_like_a_secret_is_hidden(self):
         for text, kept, hidden in (
