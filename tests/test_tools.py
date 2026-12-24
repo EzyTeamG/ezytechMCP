@@ -131,7 +131,8 @@ class FakeClient:
     def registry(self):
         return {"items": [{"credentialId": "c", "username": "ws-1"}]}
 
-    def activity(self):
+    def activity(self, **filters):
+        self.filters = filters
         return [{"event": "project_created", "source": "mcp"}]
 
     def billing(self):
@@ -288,6 +289,8 @@ class ToolTests(unittest.TestCase):
             self.assertFalse(error, f"{name}: {text}")
             for secret in ("hunter2", "secret-ref", "db.internal", "ghp_0123456789abcdef"):
                 self.assertNotIn(secret, text, name)
+        for arguments in ({"days": 0}, {"limit": 501}, {"source": "github"}):
+            self.assertTrue(call(server, "recent_activity", arguments)[0])
         status = json.loads(call(server, "database_status", {"project": "shop", "name": "main"})[1])
         self.assertEqual((status["servicesToDeploy"], status["deploymentNeeded"]), (["web"], True))
 

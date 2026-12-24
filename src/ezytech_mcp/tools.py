@@ -296,9 +296,16 @@ def build_server(client_for_request: Callable[[], Client], *, scope: Callable[[]
         return await run(lambda client: client.registry())
 
     @tool(READ)
-    async def recent_activity() -> list[dict]:
-        """The last 50 events in the workspace: what, who and from where. Needs an owner or admin."""
-        return await run(lambda client: client.activity())
+    async def recent_activity(source: Literal["", "console", "cli", "mcp", "platform"] = "", days: int = 30,
+                              failed_only: bool = False, limit: int = 50) -> list[dict]:
+        """What happened in the workspace, newest first: what, who, from where, and the result. Needs an owner or admin.
+
+        failed_only shows deployments and builds that failed, with the reason. For builds started by a push to
+        GitHub use list_builds. days is 1 to 365 and limit is 1 to 500.
+        """
+        if not 1 <= days <= 365 or not 1 <= limit <= 500:
+            raise ValueError("days must be from 1 to 365 and limit from 1 to 500")
+        return await run(lambda client: client.activity(source=source or None, days=days, failed=failed_only, limit=limit))
 
     @tool(READ)
     async def billing_overview() -> dict:
