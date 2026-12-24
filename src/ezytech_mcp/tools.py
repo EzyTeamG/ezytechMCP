@@ -151,7 +151,7 @@ def build_server(client_for_request: Callable[[], Client], *, scope: Callable[[]
         """Daily CPU core-hours, memory GiB-hours and data transfer for the workspace (UTC days, 1-31).
         A null value means the day was not measured; it is not zero. Ezytech does not charge yet."""
         if not 1 <= days <= 31:
-            raise ValueError("days must be between 1 and 31")
+            raise CodedError("days must be between 1 and 31", "invalid_arguments")
         return await run(lambda client: client.usage(days))
 
     @tool(READ)
@@ -304,7 +304,7 @@ def build_server(client_for_request: Callable[[], Client], *, scope: Callable[[]
         GitHub use list_builds. days is 1 to 365 and limit is 1 to 500.
         """
         if not 1 <= days <= 365 or not 1 <= limit <= 500:
-            raise ValueError("days must be from 1 to 365 and limit from 1 to 500")
+            raise CodedError("days must be from 1 to 365 and limit from 1 to 500", "invalid_arguments")
         return await run(lambda client: client.activity(source=source or None, days=days, failed=failed_only, limit=limit))
 
     @tool(READ)

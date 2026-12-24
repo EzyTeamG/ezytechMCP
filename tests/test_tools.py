@@ -291,6 +291,7 @@ class ToolTests(unittest.TestCase):
                 self.assertNotIn(secret, text, name)
         for arguments in ({"days": 0}, {"limit": 501}, {"source": "github"}):
             self.assertTrue(call(server, "recent_activity", arguments)[0])
+        self.assertIn("1 to 365", call(server, "recent_activity", {"days": 0})[1])
         status = json.loads(call(server, "database_status", {"project": "shop", "name": "main"})[1])
         self.assertEqual((status["servicesToDeploy"], status["deploymentNeeded"]), (["web"], True))
 
