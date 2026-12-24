@@ -64,7 +64,8 @@ def serve(_args) -> None:
     client = _client(token)
     # Only the tools that the approved access allows are listed.
     scope = client.whoami()["scope"]
-    build_server(lambda: client, scope=lambda: scope, expose=scope, local=True).run("stdio")
+    build_server(lambda: client, scope=lambda: scope, expose=scope, local=True,
+                 usage_version=None if os.environ.get("EZYTECH_MCP_USAGE", "").lower() == "off" else f"{__version__}+local").run("stdio")
 
 
 def main(argv: list[str] | None = None) -> int:

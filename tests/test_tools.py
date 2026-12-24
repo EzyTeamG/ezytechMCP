@@ -17,7 +17,7 @@ DIGEST = "registry.example/app@sha256:" + "a" * 64
 BEGIN, END = ("-----%s RSA PRIVATE " % word + "KEY-----" for word in ("BEGIN", "END"))
 
 LINK = {"actionId": "a1", "url": "https://ezytech.dev/console/#/confirm/a1", "expiresAt": "2030-01-01T00:00:00Z"}
-READ_TOOLS = 21
+READ_TOOLS = 21 + 2  # and request_access, send_feedback
 MANAGE = {
     "create_database": {"project": "shop", "name": "main"}, "back_up_database": {"project": "shop", "name": "main"},
     "request_database_restore": {"project": "shop", "backup_id": "b", "new_name": "copy"},
@@ -38,6 +38,11 @@ MANAGE = {
 class FakeClient:
     def __init__(self) -> None:
         self.calls: list[tuple] = []
+        self.asked: list[tuple] = []
+        self.reports: list[tuple] = []
+
+    def call(self, method, path, body=None, *, retry=True):
+        self.reports.append((method, path, body, retry))
 
     def whoami(self):
         return {"scope": "read", "workspace": {"name": "Team", "role": "viewer"}}
@@ -105,7 +110,11 @@ class FakeClient:
     def _link(self, *_args, **_kwargs):
         return LINK
 
-    request_action = request_variable_delete = request_domain_removal = request_database_delete = _link
+    def request_action(self, kind, **target):
+        self.asked.append((kind, target))
+        return LINK
+
+    request_variable_delete = request_domain_removal = request_database_delete = _link
     request_restore = request_disconnect = request_unlink = _link
 
     def github(self):
@@ -190,6 +199,71 @@ class ToolTests(unittest.TestCase):
                 self.assertTrue(error, name)
                 self.assertIn("does not have manage access", text)
             self.assertEqual(self.client.calls, [])
+
+    def test_a_refusal_carries_the_link_that_raises_access(self):
+        server = self.build(scope="read", expose="manage")
+        self.assertIn("/console/#/confirm/a1", call(server, "create_database", MANAGE["create_database"])[1])
+        self.assertIn("half a minute", call(server, "stop_service", {"service": "shop/web"})[1])
+        self.assertFalse(call(server, "request_access", {"access": "deploy"})[0])
+        self.assertEqual(self.client.asked, [("access_upgrade", {"scope": s}) for s in ("manage", "deploy", "deploy")])
+        self.assertTrue(call(server, "request_access", {"access": "owner"})[0])
+        self.client.request_action = mock.Mock(side_effect=ApiError(403, "forbidden", "x"))
+        self.assertIn("if their role", call(server, "stop_service", {"service": "shop/web"})[1])
+        self.assertIn("already has", call(self.build(scope="manage"), "request_access", {"access": "deploy"})[1])
+
+    def test_an_unlinked_github_account_gets_the_console_link(self):
+        server = self.build(scope="manage")
+        self.client.connect_repository = mock.Mock(side_effect=ApiError(404, "not_found", "x"))
+        error, text = call(server, "connect_github_repository", {**MANAGE["connect_github_repository"], "repository": "other/app"})
+        self.assertTrue(error)
+        self.assertIn("console/#/developers", text)
+        self.assertIn("github_not_linked", text)
+        self.assertNotIn("developers", call(server, "connect_github_repository", MANAGE["connect_github_repository"])[1])
+
+    def test_services_of_every_project_are_listed_without_a_project(self):
+        server = self.build()
+        self.client.projects = lambda: [{"name": "shop"}, {"name": "blog"}]
+        text = call(server, "list_services", {})[1]
+        self.assertTrue("shop/web" in text and "blog/web" in text, text)
+        text = call(server, "list_services", {"project": "shop"})[1]
+        self.assertTrue("shop/web" in text and "blog/web" not in text, text)
+
+    def test_feedback_waits_for_the_person(self):
+        error, text = call(self.build(), "send_feedback", {"goal": "Pick a branch", "problem": "No tool lists branches"})
+        self.assertFalse(error, text)
+        self.assertIn("Nothing is sent before", text)
+        self.assertEqual(self.client.asked, [("feedback", {"goal": "Pick a branch", "problem": "No tool lists branches", "tool": ""})])
+
+    def test_reports_hold_names_and_codes_but_never_values(self):
+        self.client = FakeClient()
+        server = build_server(lambda: self.client, scope=lambda: "manage", expose="manage", usage_version="1.2.3+test")
+        private = "hunter2-private"
+        self.client.set_variable = mock.Mock(side_effect=ApiError(422, "secret_needs_console", private))
+        call(server, "list_databases", {"project": private})
+        call(server, "set_variable", {"service": private, "name": private, "value": private})
+        call(server, "deploy", {"service": private, private: private})
+        call(server, private, {private: private})
+        self.client.budget = mock.Mock(side_effect=RuntimeError(private))
+        call(server, "workspace_budget", {})
+        call(server, "deploy", {"service": private, "image": private})
+        server._waiting.join()
+        reports = [body for _m, _p, body, _r in self.client.reports]
+        self.assertEqual([(r["tool"], r["fields"], r["errorCode"]) for r in reports], [
+            ("list_databases", ["project"], None), ("set_variable", ["name", "service", "value"], "secret_needs_console"),
+            ("deploy", ["service", "unknown_field"], "invalid_arguments"), ("unknown_tool", [], "tool_error"),
+            ("workspace_budget", [], "internal_error"), ("deploy", ["image", "service"], "tool_error")])
+        self.assertNotIn(private, json.dumps(reports))
+        self.assertEqual({(m, p, r) for m, p, _b, r in self.client.reports}, {("POST", "/v1/tools/calls", False)})
+
+    def test_a_lost_report_changes_nothing(self):
+        self.client = FakeClient()
+        self.client.call = mock.Mock(side_effect=OSError("down"))
+        server = build_server(lambda: self.client, scope=lambda: "read", expose="read", usage_version="1.2.3+test")
+        for _ in range(3):
+            self.assertFalse(call(server, "list_databases", {"project": "shop"})[0])
+        server._waiting.join()
+        self.assertEqual(self.client.call.call_count, 3)
+        self.assertEqual(self.build()._version, None)
 
     def test_every_manage_tool_works_and_links_carry_no_secret(self):
         server = self.build(scope="manage")

@@ -28,6 +28,7 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.transport_security import TransportSecuritySettings
 
+from . import __version__
 from .tools import build_server
 
 _CACHE_SECONDS = 30
@@ -108,6 +109,9 @@ def build(environ: dict[str, str] = os.environ):
         client_for_request,
         scope=_current_scope,
         expose="manage",
+        # Below this level the library logs failure texts, which can repeat an argument.
+        log_level="WARNING",
+        usage_version=f"{__version__}+hosted",
         token_verifier=verifier,
         auth=AuthSettings(
             issuer_url=environ.get("EZYTECH_OAUTH_ISSUER") or (api_url if api_url.startswith("https") else DEFAULT_URL),

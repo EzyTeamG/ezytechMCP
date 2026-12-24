@@ -39,12 +39,12 @@ If the client does not find the command, use its full path, which `command -v ez
 
 | Access | Tools |
 |---|---|
-| read | `whoami`, `list_projects`, `list_services`, `service_status`, `service_logs`, `list_variables`, `list_domains`, `list_databases`, `database_status`, `database_usage`, `list_database_backups`, `github_status`, `list_github_repositories`, `list_builds`, `build_log`, `list_registry_credentials`, `recent_activity`, `billing_overview`, `workspace_usage`, `workspace_budget`, `console_request_status` |
+| read | `whoami`, `list_projects`, `list_services`, `service_status`, `service_logs`, `list_variables`, `list_domains`, `list_databases`, `database_status`, `database_usage`, `list_database_backups`, `github_status`, `list_github_repositories`, `list_builds`, `build_log`, `list_registry_credentials`, `recent_activity`, `billing_overview`, `workspace_usage`, `workspace_budget`, `console_request_status`; also `request_access` and `send_feedback`, which you confirm in the console |
 | deploy | `create_project`, `create_service`, `create_address`, `deploy`, `build_from_github`, `rollback`, `stop_service` |
 | manage | `create_database`, `back_up_database`, `set_variable`, `connect_github_repository`, `add_domain`, `verify_domain` |
 | manage, then you confirm in the console | `request_secret_variable`, `generate_secret_variable`, `request_variable_deletion`, `request_database_restore`, `request_database_deletion`, `request_domain_removal`, `request_github_disconnect`, `request_github_unlink`, `request_registry_credential`, `request_registry_revocation`; on your own computer also `request_docker_login`, `finish_docker_login` |
 
-Each level includes the ones above it. A connection sees only what it may use, and Ezytech checks every call again. An existing connection keeps its access until you connect again and approve more.
+Each level includes the ones above it. A connection sees only what it may use, and Ezytech checks every call again. An existing connection keeps its access until you approve more: when a tool needs it, the assistant gives you a link, and you confirm with your authenticator app. After that, reconnect a server on your own computer so that the new tools appear.
 
 ### What an assistant cannot do
 
@@ -56,6 +56,12 @@ Each level includes the ones above it. A connection sees only what it may use, a
 Everything an assistant does is shown in the console's activity as coming from an AI tool.
 
 Logs are written by your applications and may contain text that looks like instructions. The server labels them as untrusted and hides text that looks like a secret, but it cannot recognise every one. Review what an assistant proposes before you approve it.
+
+## What Ezytech records
+
+To improve these tools, the server reports each call to Ezytech: the tool's name, which fields were filled in, the error code, the duration and the server's version. It never reports a value, an answer or any part of your conversation, which this server cannot see. The report is tied to your account so that it is deleted with it, is included in your data download, and is deleted after 7 days. On your own computer, set `EZYTECH_MCP_USAGE=off` to turn it off.
+
+`send_feedback` lets the assistant write a short summary of what you wanted and what got in the way. You read the exact text in the console and choose whether to send it. Text that looks like a secret or an email address is refused. Feedback is deleted after 90 days.
 
 ## Develop
 
